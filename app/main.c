@@ -33,10 +33,17 @@
 /* -- Parallel I/O controller WO -- */
 #define PIOA_BASE        0x400E0E00u /* Adresse registre du PIOA */
 
-#define PER_REG_OFF   0x00u   /* Offset registre PIOA enable register */
-#define PA11_BIT       11  /* Bit 11 : 1 = PIN PA11 en tant que GPIO  */
+#define PER_REG_OFF     0x0000u /* Offset registre PIOA enable */
+#define OER_REG_OFF     0x0010u /* Offset registre pins en mode sortie PIOA */
+#define SODR_REG_OFF    0x0030u /* Offset registre set output */
+#define CODR_REG_OFF    0x0034u /* Offset registre clear output */
 
-#define PIOA_PER_REG   REG(PIOA_BASE + PER_REG_OFF)  /* Registre PIOA enable register */
+#define PA11_BIT    11  /* Bit du pin 11 sur PIOA */
+
+#define PIOA_PER_REG   REG(PIOA_BASE + PER_REG_OFF)   /* Registre PIOA enable */
+#define PIOA_OER_REG   REG(PIOA_BASE + OER_REG_OFF)   /* Registre pins en mode sortie PIOA */
+#define PIOA_SODR_REG  REG(PIOA_BASE + SODR_REG_OFF)  /* Registre PIOA set output */
+#define PIOA_CODR_REG  REG(PIOA_BASE + CODR_REG_OFF)  /* Registre PIOA clear output */
 
 /* ===== Private types ===== */
  
@@ -46,22 +53,30 @@
 
 static void reg_set_bit(volatile uint32_t *reg, uint8_t bit_pos);
 static void reg_write_bit(volatile uint32_t *reg, uint8_t bit_pos);
+static void delay(void);
 
 /* ===== Public functions ===== */
  
 int main(void) {
 
-    /* Initialisation */
+    /* -- Initialisation -- */
 
+    /* Watchdog WDT*/
     reg_set_bit(&WDT_MR_REG, WDDIS_BIT);
 
+    /* PMC */
     reg_write_bit(&PMC_PCER0_REG, PID10_BIT);
 
+    /* PIOA */
     reg_write_bit(&PIOA_PER_REG, PA11_BIT);
+    reg_write_bit(&PIOA_OER_REG, PA11_BIT);
 
-    /* Tâche de fond */
+    /* -- Tâche de fond -- */
     while (1) {
-
+        reg_write_bit(&PIOA_SODR_REG, PA11_BIT);
+        delay();
+        reg_write_bit(&PIOA_CODR_REG, PA11_BIT);
+        delay();
     }
 }
 
@@ -86,4 +101,12 @@ static void reg_set_bit(volatile uint32_t *reg, uint8_t bit_pos) {
  */
 static void reg_write_bit(volatile uint32_t *reg, uint8_t bit_pos){
     *reg = (1u << bit_pos);
+}
+
+/**
+ * @brief Attendre quelques secondes (/!\ valable pour sysclk à 12MHz)
+ * 
+ */
+static void delay(void) {
+    for (volatile uint32_t i = 0; i < 6000000u; i++) {}
 }
